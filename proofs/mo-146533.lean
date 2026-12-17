@@ -1,64 +1,20 @@
 import OMAStatements.S_mo_146533
 
-open Set OMA.S_mo_146533
+open OMA.S_mo_146533
 
-/-- The quadratic shear has trivial linear stabilizer action, although its
-common fixed set has a missing transverse coordinate. -/
 theorem OMA.solution : type_of% @OMA.S_mo_146533.main := by
-  refine ⟨?_, ?_, ?_, ?_, rfl, ?_, ?_, ?_, ?_, ?_⟩
-  · unfold act shear
-    fun_prop
-  · intro p
-    apply Prod.ext
-    · simp [act]
-    · apply Prod.ext <;> simp [act, shear]
-  · intro g h p
-    apply Prod.ext
-    · simp [act, add_assoc]
-    · apply Prod.ext
-      · rfl
-      · simp [act, shear, add_mul]
-        ring
-  · intro g
-    constructor
-    · intro h
-      simpa [act] using congrArg Prod.fst h
-    · intro h
-      apply Prod.ext
-      · simp [act, h]
-      · apply Prod.ext <;> simp [act, shear]
-  · intro g hg p hp
-    change p.1 = 0 at hp
-    change g.1 + p.1 = 0
-    simp [hg, hp]
-  · rintro g ⟨_, ⟨⟨x, hx, rfl⟩, hy⟩⟩
-    change x.1 = 0 at hx
-    change g.1 + x.1 = 0 at hy
-    simpa [hx] using hy
-  · refine ⟨Homeomorph.refl _, fun t p => ?_, contDiff_id, contDiff_id⟩
-    simp [act, shear]
-  · intro b
-    let A := ContinuousLinearMap.fst ℝ ℝ ℝ
-    let B := ContinuousLinearMap.snd ℝ ℝ ℝ
-    have hA := A.hasFDerivAt (x := (0 : N))
-    have hB := B.hasFDerivAt (x := (0 : N))
-    have h := (hA.prodMk (hB.add ((hA.pow 2).const_mul b))).fderiv
-    change fderiv ℝ (fun x : ℝ × ℝ => (x.1, x.2 + b * x.1 ^ 2)) 0 =
-      ContinuousLinearMap.id ℝ (ℝ × ℝ)
-    simpa [A, B, ContinuousLinearMap.fst_prod_snd] using h
-  · rintro ⟨W, hW, h0, hcover⟩
-    obtain ⟨ε, hε, hball⟩ := Metric.mem_nhds_iff.mp (hW.mem_nhds h0)
-    let p : M := (0,(ε / 2,0))
-    have hp : p ∈ W := hball (by
-      have hlt : ε / 2 < ε := by linarith
-      simp [p, Metric.mem_ball, hε, abs_of_pos hε, hlt])
-    obtain ⟨t, v, hv, heq⟩ := hcover p hp
-    have hquad : v.2.1 ^ 2 = 0 := by
-      have hpoint := congrArg (fun q : M => q.2.2) (hv 1)
-      simpa [act, shear] using hpoint
-    have hvzero : v.2.1 = 0 := by
-      by_contra hn
-      exact pow_ne_zero 2 hn hquad
-    have hcoord := congrArg (fun q : M => q.2.1) heq
-    simp [p, act, shear, hvzero] at hcoord
-    linarith
+  refine ⟨by unfold act shear; fun_prop, fun p => by simp [act, shear],
+    fun g h p => by simp [act, shear, add_assoc]; ring, fun g => by simp [act, shear], rfl,
+    fun g hg p hp => by simp_all [S, act], by rintro g ⟨_, ⟨x, hx, rfl⟩, hy⟩; simp_all [S, act],
+    ⟨.refl _, fun t p => by simp [act, shear], contDiff_id, contDiff_id⟩, fun b => ?_, ?_⟩
+  · have hA := (ContinuousLinearMap.fst ℝ ℝ ℝ).hasFDerivAt (x := (0 : N))
+    show fderiv ℝ (fun x : N => (x.1, x.2 + b * x.1 ^ 2)) 0 = _
+    simpa [ContinuousLinearMap.fst_prod_snd] using (hA.prodMk
+      ((ContinuousLinearMap.snd ℝ ℝ ℝ).hasFDerivAt.add ((hA.pow 2).const_mul b))).fderiv
+  · rintro ⟨W, hW, h0, hc⟩
+    obtain ⟨ε, hε, hb⟩ := Metric.mem_nhds_iff.mp (hW.mem_nhds h0)
+    obtain ⟨t, v, hv, e⟩ := hc (0, ε / 2, 0) (hb (by simp [abs_of_pos hε, hε, half_lt_self hε]))
+    have h1 := congrArg (·.2.2) (hv 1)
+    have h2 := congrArg (·.2.1) e
+    simp [act, shear] at h1
+    simp [act, shear, h1] at h2 <;> linarith
