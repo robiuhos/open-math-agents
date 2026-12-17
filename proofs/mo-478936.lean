@@ -12,9 +12,8 @@ theorem par_spin (p : ℤ × ℤ) : isSpin (sublatticeParity p) := by
 
 theorem par_adj (p q : ℤ × ℤ) (h : isAdj p q) :
     sublatticeParity p * sublatticeParity q = -1 := by
-  unfold sublatticeParity
-  unfold isAdj at h
-  split_ifs with h1 h2 h2 <;> first | omega | norm_num
+  unfold sublatticeParity isAdj at *
+  split_ifs <;> omega
 
 theorem E_xy (K k : ℚ) (su tu sv tv : ℤ) :
     edgeEnergy K K k su tu sv tv =
@@ -46,24 +45,19 @@ theorem part2 (K k : ℚ) (h1 : k < -2 * K) (h2 : k < 2 * K) (su tu sv tv : ℤ)
     push_cast at * <;>
     first | linarith | (exfalso; linarith) | (norm_num; done) | (norm_num at h; done) | (left; ring1) | (right; ring1)
 
-theorem sumlemma (m : ℕ) (k : ℚ) (f : Fin m → ℚ) (h : ∀ e, k ≤ f e) :
-    (m : ℚ) * k ≤ finSumQ m f ∧ (finSumQ m f = (m : ℚ) * k ↔ ∀ e, f e = k) := by
+theorem sumlemma (m : ℕ) (k : ℚ) (f : Fin m → ℚ) (P : Fin m → Prop)
+    (h : ∀ e, k ≤ f e ∧ (f e = k ↔ P e)) :
+    (m : ℚ) * k ≤ finSumQ m f ∧ (finSumQ m f = (m : ℚ) * k ↔ ∀ e, P e) := by
   induction m with
   | zero => simp [finSumQ]
   | succ m ih =>
-    have ih' := ih (fun i => f i.succ) (fun i => h i.succ)
-    simp only [finSumQ]
+    have ih' := ih (fun i => f i.succ) (fun i => P i.succ) (fun i => h i.succ)
+    simp only [finSumQ, Fin.forall_fin_succ, ← (h 0).2]
     push_cast
-    have h0 := h 0
-    refine ⟨by linarith [ih'.1], ⟨fun heq => ?_, fun hall => ?_⟩⟩
-    · have hf0 : f 0 = k := by linarith [ih'.1]
-      have hrest : finSumQ m (fun i => f i.succ) = (m : ℚ) * k := by linarith [ih'.1]
-      have := ih'.2.mp hrest
-      intro e
-      cases e using Fin.cases with
-      | zero => exact hf0
-      | succ i => exact this i
-    · rw [hall 0, ih'.2.mpr (fun i => hall i.succ)]; ring
+    have h0 := (h 0).1
+    refine ⟨by linarith [ih'.1], fun heq => ⟨by linarith [ih'.1], ih'.2.1 (by linarith [ih'.1])⟩,
+      fun hall => ?_⟩
+    rw [hall.1, ih'.2.2 hall.2]; ring
 
 end OMA.Sol478936
 
@@ -73,15 +67,8 @@ every edge, giving the gauge identities and the ground states; sums by induction
 theorem OMA.solution : type_of% @OMA.S_mo_478936.main := by
   open OMA.S_mo_478936 OMA.Sol478936 in
   refine ⟨⟨par_spin, par_adj, ?_, ?_, ?_⟩, part2, ?_, ?_⟩
-  · intro K k p q σ τ h
-    have hpq := par_adj p q h
-    have hp := par_spin p
-    have hq := par_spin q
-    generalize sublatticeParity p = a at *
-    generalize sublatticeParity q = b at *
-    simp only [edgeEnergy]
-    rcases hp with rfl | rfl <;> rcases hq with rfl | rfl <;> (try norm_num at hpq) <;> (try norm_num)
-  · intro K k p q σ τ h
+  iterate 2
+    intro K k p q σ τ h
     have hpq := par_adj p q h
     have hp := par_spin p
     have hq := par_spin q
@@ -93,40 +80,24 @@ theorem OMA.solution : type_of% @OMA.S_mo_478936.main := by
     rcases hα with rfl | rfl <;> rcases hβ with rfl | rfl <;> norm_num at h1 h2 h3
     all_goals first | linarith | (apply hK; linarith)
   · intro m edges K k h1 h2 hadj
-    refine ⟨?_, ?_⟩
-    · intro σ τ hσ hτ
-      have hle : ∀ e : Fin m, k ≤ edgeEnergy K K k (σ (edges e).1) (τ (edges e).1)
-          (σ (edges e).2) (τ (edges e).2) := fun e =>
-        (part2 K k h1 h2 _ _ _ _ (hσ _) (hτ _) (hσ _) (hτ _)).1
-      have S := sumlemma m k _ hle
-      refine ⟨S.1, ?_⟩
-      unfold hamiltonian
-      rw [S.2]
-      exact forall_congr' fun e =>
-        (part2 K k h1 h2 _ _ _ _ (hσ _) (hτ _) (hσ _) (hτ _)).2.1
-    · intro σ c hσ hc
-      have hsp : ∀ p, isSpin (c * sublatticeParity p * σ p) := fun p =>
-        spin_mul (spin_mul hc (par_spin p)) (hσ p)
-      have hle : ∀ e : Fin m, k ≤ edgeEnergy K K k (σ (edges e).1)
-          (c * sublatticeParity (edges e).1 * σ (edges e).1)
-          (σ (edges e).2) (c * sublatticeParity (edges e).2 * σ (edges e).2) := fun e =>
-        (part2 K k h1 h2 _ _ _ _ (hσ _) (hsp _) (hσ _) (hsp _)).1
-      have S := sumlemma m k _ hle
-      unfold hamiltonian
-      rw [S.2]
-      intro e
-      rw [(part2 K k h1 h2 _ _ _ _ (hσ _) (hsp _) (hσ _) (hsp _)).2.1]
-      have hpq := par_adj _ _ (hadj e)
-      have h1' := hσ (edges e).1
-      have h2' := hσ (edges e).2
-      have hp := par_spin (edges e).1
-      have hq := par_spin (edges e).2
-      generalize sublatticeParity (edges e).1 = a at *
-      generalize sublatticeParity (edges e).2 = b at *
-      generalize σ (edges e).1 = s1 at *
-      generalize σ (edges e).2 = s2 at *
-      rcases hc with rfl | rfl <;> rcases h1' with rfl | rfl <;> rcases h2' with rfl | rfl <;>
-        rcases hp with rfl | rfl <;> rcases hq with rfl | rfl <;> (try norm_num at hpq) <;> (try norm_num)
+    have P := part2 K k h1 h2
+    refine ⟨fun σ τ hσ hτ => sumlemma m k _ _ fun e =>
+      (P _ _ _ _ (hσ _) (hτ _) (hσ _) (hτ _)).imp_right And.left, fun σ c hσ hc => ?_⟩
+    have hsp : ∀ p, isSpin (c * sublatticeParity p * σ p) := fun p =>
+      spin_mul (spin_mul hc (par_spin p)) (hσ p)
+    refine (sumlemma m k _ _ fun e =>
+      (P _ _ _ _ (hσ _) (hsp _) (hσ _) (hsp _)).imp_right And.left).2.2 fun e => ?_
+    have hpq := par_adj _ _ (hadj e)
+    have h1' := hσ (edges e).1
+    have h2' := hσ (edges e).2
+    have hp := par_spin (edges e).1
+    have hq := par_spin (edges e).2
+    generalize sublatticeParity (edges e).1 = a at *
+    generalize sublatticeParity (edges e).2 = b at *
+    generalize σ (edges e).1 = s1 at *
+    generalize σ (edges e).2 = s2 at *
+    rcases hc with rfl | rfl <;> rcases h1' with rfl | rfl <;> rcases h2' with rfl | rfl <;>
+      rcases hp with rfl | rfl <;> rcases hq with rfl | rfl <;> (try norm_num at hpq) <;> (try norm_num)
   · intro K k η s1 s2 s3 s4 hη h1 h2 h3 h4
     have sq : ∀ s : ℤ, isSpin s → (s : ℚ) * s = 1 := by
       intro s hs; rcases hs with rfl | rfl <;> norm_num
