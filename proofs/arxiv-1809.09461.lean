@@ -18,7 +18,7 @@ theorem OMA.solution : type_of% @OMA.S_arxiv_1809_09461.main := by
   have hx0 : x 0 = -(b:ℚ)/2 := by subst hx; rfl
   have hxs : ∀ n, x (n+1) = x n ^ 2 + b * x n + d := by
     intro n; subst hx; exact Function.iterate_succ_apply' (quadratic b d) n (-(b:ℚ)/2)
-  have helper : ∀ (u : ℕ → ℚ) (k : ℚ) (m : ℕ),
+  have infRange : ∀ (u : ℕ → ℚ) (k : ℚ) (m : ℕ),
       Function.Injective (fun n => u (n + m) + k) → ¬ (Set.range u).Finite := by
     intro u k m hu hfin
     have hinj : Function.Injective (fun n => u (n + m)) :=
@@ -41,29 +41,25 @@ theorem OMA.solution : type_of% @OMA.S_arxiv_1809_09461.main := by
         · have hc1 : (1:ℚ) ≤ c := by exact_mod_cast hc
           have hlt : ∀ n, x (n+1) + a < x (n+1+1) + a := by
             intro n; rw [hys (n+1)]; nlinarith [sq_nonneg (x (n+1) + a - 1/2)]
-          exact helper x a 1 (strictMono_nat_of_lt_succ hlt).injective hfin
+          exact infRange x a 1 (strictMono_nat_of_lt_succ hlt).injective hfin
         · have hc3 : (c:ℚ) ≤ -3 := by exact_mod_cast hc
-          have hbig : ∀ n, -(c:ℚ) ≤ x (n+1+1) + a := by
-            intro n
+          have grow (z : ℚ) (hz : -(c:ℚ) ≤ z) : z < z^2 + c := by
+            nlinarith [mul_nonneg (show 0 ≤ z by linarith) (show 0 ≤ z - 3 by linarith)]
+          have hbig (n : ℕ) : -(c:ℚ) ≤ x (n+1+1) + a := by
             induction n with
             | zero =>
               rw [hys (0+1), hys 0, hy0]
-              nlinarith [mul_nonneg (show (0:ℚ) ≤ -c by linarith) (show (0:ℚ) ≤ -c - 3 by linarith)]
+              simpa using (grow (-c) le_rfl).le
             | succ n ih =>
               rw [hys (n+1+1)]
-              nlinarith [mul_nonneg (show (0:ℚ) ≤ x (n+1+1) + a by linarith)
-                (show (0:ℚ) ≤ x (n+1+1) + a - 3 by linarith)]
-          have hinc : ∀ n, x (n+1+1) + a < x (n+1+1+1) + a := by
-            intro n
-            have hY := hbig n
+              exact ih.trans (grow _ ih).le
+          have hinc (n : ℕ) : x (n+1+1) + a < x (n+1+1+1) + a := by
             rw [hys (n+1+1)]
-            nlinarith [mul_nonneg (show (0:ℚ) ≤ x (n+1+1) + a by linarith)
-              (show (0:ℚ) ≤ x (n+1+1) + a - 3 by linarith)]
-          exact helper x a 2 (strictMono_nat_of_lt_succ hinc).injective hfin
+            exact grow _ (hbig n)
+          exact infRange x a 2 (strictMono_nat_of_lt_succ hinc).injective hfin
       · rw [show quadratic b d (y - a) = (y - a)^2 + b * (y - a) + d from rfl]
         linear_combination (y - a) * hb - hcq
-    · have hb : (b:ℚ) = 2 * a + 1 := by exact_mod_cast ha
-      exfalso
+    · exfalso
       have claim : ∀ n : ℕ, ∃ m : ℤ, Odd m ∧ x (n+1) * (2:ℚ)^(2^(n+1)) = m := by
         intro n
         induction n with
@@ -102,7 +98,7 @@ theorem OMA.solution : type_of% @OMA.S_arxiv_1809_09461.main := by
         · exact absurd hij (key i j h)
         · exact h
         · exact absurd hij.symm (key j i h)
-      exact helper x 0 1 hinj hfin
+      exact infRange x 0 1 hinj hfin
   · rintro ⟨a, c, hc, h⟩
     have h' : ∀ t : ℚ, t^2 + b*t + d = (t + a)^2 + c - a := by
       intro t
@@ -113,46 +109,18 @@ theorem OMA.solution : type_of% @OMA.S_arxiv_1809_09461.main := by
     have hb : (b:ℚ) = 2 * a := by linear_combination h' 1 - h' 0
     have hstep : ∀ n, x (n+1) = (x n + a)^2 + c - a := fun n => by rw [hxs]; exact h' _
     have h0 : x 0 = -(a:ℚ) := by rw [hx0, hb]; ring
-    have key : ∀ n, x n = -a ∨ x n = -1 - a ∨ x n = -2 - a ∨ x n = 2 - a := by
-      rcases hc with hc | hc | hc
-      · have hcq : (c:ℚ) = 0 := by exact_mod_cast hc
-        have k : ∀ n, x n = -a := by
-          intro n
-          induction n with
-          | zero => exact h0
-          | succ n ih => rw [hstep, ih]; linear_combination hcq
-        exact fun n => Or.inl (k n)
-      · have hcq : (c:ℚ) = -1 := by exact_mod_cast hc
-        have k : ∀ n, x n = -a ∨ x n = -1 - a := by
-          intro n
-          induction n with
-          | zero => exact Or.inl h0
-          | succ n ih =>
-            rw [hstep]
-            rcases ih with h | h <;> rw [h]
-            · right; linear_combination hcq
-            · left; linear_combination hcq
-        intro n
-        rcases k n with h | h
-        · exact Or.inl h
-        · exact Or.inr (Or.inl h)
-      · have hcq : (c:ℚ) = -2 := by exact_mod_cast hc
-        have k : ∀ n, x n = -a ∨ x n = -2 - a ∨ x n = 2 - a := by
-          intro n
-          induction n with
-          | zero => exact Or.inl h0
-          | succ n ih =>
-            rw [hstep]
-            rcases ih with h | h | h <;> rw [h]
-            · right; left; linear_combination hcq
-            · right; right; linear_combination hcq
-            · right; right; linear_combination hcq
-        intro n
-        rcases k n with h | h | h
-        · exact Or.inl h
-        · exact Or.inr (Or.inr (Or.inl h))
-        · exact Or.inr (Or.inr (Or.inr h))
-    apply Set.Finite.subset (Set.toFinite ({-(a:ℚ), -1 - (a:ℚ), -2 - (a:ℚ), 2 - (a:ℚ)} : Set ℚ))
+    -- The first three values form a closed set for every allowed c.
+    apply Set.Finite.subset (Set.toFinite ({-(a:ℚ), (c:ℚ) - a, (c:ℚ)^2 + c - a} : Set ℚ))
     rintro _ ⟨n, rfl⟩
     simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
-    exact key n
+    induction n with
+    | zero => exact Or.inl h0
+    | succ n ih =>
+      rw [hstep]
+      rcases ih with h | h | h <;> rw [h]
+      · right; left; ring
+      · right; right; ring
+      · rcases hc with rfl | rfl | rfl
+        · left; push_cast; ring
+        · right; left; push_cast; ring
+        · right; right; push_cast; ring

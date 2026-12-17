@@ -13,7 +13,7 @@ is free, as the power `n^2`. An involution of the positive integers is a bijecti
 -/
 
 
-namespace OMA.A073842Proof
+namespace A73842
 
 open OMA.S_oeis_a073842
 
@@ -26,66 +26,36 @@ def f (n : ℕ) : ℕ :=
 termination_by n
 decreasing_by exact Nat.sqrt_lt_self (by omega)
 
-theorem f_eq (n : ℕ) : f n = if n ≤ 1 then n
-    else if Nat.sqrt n * Nat.sqrt n = n then
-      (if f (Nat.sqrt n) = n then Nat.sqrt n else n * n)
-    else n * n := by
-  rw [f]; simp only [dite_eq_ite]
+lemma f_le_one {n : ℕ} (h : n ≤ 1) : f n = n := by
+  rw [f]; simp [h]
 
-theorem f_le_one {n : ℕ} (h : n ≤ 1) : f n = n := by
-  rw [f_eq]; simp [h]
-
-theorem f_sq {s : ℕ} (hs : 2 ≤ s) :
-    f (s * s) = if f s = s * s then s else s * s * (s * s) := by
-  rw [f_eq (s * s)]
-  have h1 : ¬ s * s ≤ 1 := by nlinarith
-  rw [if_neg h1, Nat.sqrt_eq, if_pos rfl]
-
-theorem f_nonsq {n : ℕ} (h1 : 2 ≤ n) (h2 : ∀ s, s * s ≠ n) : f n = n * n := by
-  rw [f_eq, if_neg (by omega), if_neg (h2 _)]
-
-/-- Every `n ≥ 2` is either a non-square or `s * s` with `s ≥ 2`. -/
-theorem cases_sq (n : ℕ) (h : 2 ≤ n) : (∀ s, s * s ≠ n) ∨ ∃ s, 2 ≤ s ∧ s * s = n := by
-  by_cases hs : ∃ s, s * s = n
+lemma f_shape (n : ℕ) (h : 2 ≤ n) :
+    f n = n * n ∨ (2 ≤ f n ∧ f n * f n = n ∧ f (f n) = n) := by
+  rw [f, dif_neg (by omega)]
+  split_ifs with hs ht
   · right
-    obtain ⟨s, rfl⟩ := hs
-    refine ⟨s, ?_, rfl⟩
-    by_contra hc
-    interval_cases s <;> omega
-  · left; push_neg at hs; exact hs
+    refine ⟨?_, hs, ht⟩
+    by_contra! hsmall
+    have he := f_le_one (show Nat.sqrt n ≤ 1 by omega)
+    omega
+  · exact Or.inl rfl
+  · exact Or.inl rfl
 
-/-- For `n ≥ 2`, `f n` is `n * n` or a square root of `n` that is at least 2. -/
-theorem f_shape (n : ℕ) (h : 2 ≤ n) : f n = n * n ∨ (2 ≤ f n ∧ f n * f n = n) := by
-  rcases cases_sq n h with hn | ⟨s, hs, rfl⟩
-  · left; exact f_nonsq h hn
-  · rw [f_sq hs]
-    split_ifs
-    · right; exact ⟨hs, rfl⟩
-    · left; rfl
-
-theorem f_invol (n : ℕ) : f (f n) = n := by
+lemma f_invol (n : ℕ) : f (f n) = n := by
   by_cases h : n ≤ 1
   · rw [f_le_one h, f_le_one h]
-  push_neg at h
-  rcases cases_sq n h with hn | ⟨s, hs, rfl⟩
-  · rw [f_nonsq h hn, f_sq h, f_nonsq h hn, if_pos rfl]
-  · rw [f_sq hs]
-    by_cases hfs : f s = s * s
-    · rw [if_pos hfs, hfs]
-    · rw [if_neg hfs]
-      have h2 : 2 ≤ s * s := by nlinarith
-      rw [f_sq h2, if_pos]
-      rw [f_sq hs, if_neg hfs]
+  rcases f_shape n (by omega) with hs | ⟨_, _, hi⟩
+  · rw [hs, f, dif_neg (by nlinarith), Nat.sqrt_eq, if_pos rfl, if_pos hs]
+  · exact hi
 
-theorem f_pos {n : ℕ} (h : 1 ≤ n) : 1 ≤ f n := by
-  by_cases h1 : n ≤ 1
-  · rw [f_le_one h1]; exact h
-  · rcases f_shape n (by omega) with h2 | ⟨h2, _⟩
-    · rw [h2]; nlinarith
-    · omega
+lemma f_pos {n : ℕ} (h : 1 ≤ n) : 1 ≤ f n := by
+  by_contra! hn
+  have := f_le_one (show f n ≤ 1 by omega)
+  rw [f_invol] at this
+  omega
 
 /-- A root `r ≠ f n` of `n` was produced earlier: `f r < n`. -/
-theorem root_lt {n r j : ℕ} (hn : 2 ≤ n) (hr : 1 ≤ r) (hrn : r ≠ n) (hj : r ^ j = n)
+lemma root_lt {n r j : ℕ} (hn : 2 ≤ n) (hr : 1 ≤ r) (hrn : r ≠ n) (hj : r ^ j = n)
     (hne : r ≠ f n) : f r < n := by
   have hr2 : 2 ≤ r := by
     by_contra hc
@@ -95,24 +65,16 @@ theorem root_lt {n r j : ℕ} (hn : 2 ≤ n) (hr : 1 ≤ r) (hrn : r ≠ n) (hj 
     by_contra hc
     interval_cases j <;> simp at hj <;> omega
   have hrr : r * r ≤ n := by
-    rw [← hj]
-    calc r * r = r ^ 2 := by ring
-      _ ≤ r ^ j := Nat.pow_le_pow_right (by omega) hj2
-  rcases f_shape r hr2 with h | ⟨h1, h2⟩
-  · rw [h]
-    rcases lt_or_eq_of_le hrr with h3 | h3
-    · exact h3
-    · exfalso
-      apply hne
-      rw [← h3, f_sq hr2, if_pos h]
+    rw [← hj, ← sq]
+    exact Nat.pow_le_pow_right hr hj2
+  have hne' : f r ≠ n := fun h => hne (by rw [← h, f_invol])
+  rcases f_shape r hr2 with h | ⟨h1, h2, _⟩
+  · omega
   · have : f r < r := by nlinarith
-    have : r < n := by
-      have : r < r * r := by nlinarith
-      omega
-    omega
+    nlinarith
 
 /-- The general first-hit lemma for `find?` over `List.range`. -/
-theorem find_range (p : ℕ → Bool) (m x : ℕ) (hx : x < m) (hp : p x = true)
+lemma find_range (p : ℕ → Bool) (m x : ℕ) (hx : x < m) (hp : p x = true)
     (hlt : ∀ y < x, p y = false) : (List.range m).find? p = some x := by
   induction m with
   | zero => omega
@@ -130,7 +92,7 @@ theorem find_range (p : ℕ → Bool) (m x : ℕ) (hx : x < m) (hp : p x = true)
 
 def pre (n : ℕ) : List ℕ := (List.range n).map (fun i => f (i + 1))
 
-theorem mem_pre {n r : ℕ} (hr : 1 ≤ r) : r ∈ pre n ↔ f r ≤ n := by
+lemma mem_pre {n r : ℕ} (hr : 1 ≤ r) : r ∈ pre n ↔ f r ≤ n := by
   simp only [pre, List.mem_map, List.mem_range]
   constructor
   · rintro ⟨i, hi, rfl⟩
@@ -140,28 +102,25 @@ theorem mem_pre {n r : ℕ} (hr : 1 ≤ r) : r ∈ pre n ↔ f r ≤ n := by
     refine ⟨f r - 1, by omega, ?_⟩
     rw [show f r - 1 + 1 = f r by omega, f_invol]
 
-theorem next_pre (n : ℕ) (hn : 1 ≤ n) : next n (pre (n - 1)) = f n := by
+lemma next_pre (n : ℕ) (hn : 1 ≤ n) : next n (pre (n - 1)) = f n := by
   unfold next
   by_cases h1 : n = 1
   · subst h1; simp [f_le_one]
   rw [if_neg h1]
   have hn2 : 2 ≤ n := by omega
-  rcases f_shape n hn2 with hf | ⟨hf1, hf2⟩
+  rcases f_shape n hn2 with hf | ⟨hf1, hf2, _⟩
   · -- no root is free; the square is
     have hnone : (List.range (n + 1)).find? (fun r =>
         decide (1 ≤ r ∧ r ≠ n ∧ (∃ j < n + 1, r ^ j = n) ∧ r ∉ pre (n - 1))) = none := by
       rw [List.find?_eq_none]
-      intro r _
+      intro r hrange
+      have := List.mem_range.mp hrange
       simp only [decide_eq_true_eq, not_and, not_not]
       rintro hr hrn ⟨j, _, hj⟩
       rw [mem_pre hr]
       have : r ≠ f n := by
         rw [hf]
         intro h
-        have : r ≤ n := by
-          rcases Nat.eq_zero_or_pos j with h0 | h0
-          · subst h0; simp at hj; omega
-          · rw [← hj]; exact Nat.le_self_pow (by omega) r
         nlinarith
       have := root_lt hn2 hr hrn hj this
       omega
@@ -197,7 +156,7 @@ theorem next_pre (n : ℕ) (hn : 1 ≤ n) : next n (pre (n - 1)) = f n := by
         omega
     rw [hsome]
 
-theorem terms_eq (n : ℕ) : terms n = pre n := by
+lemma terms_eq (n : ℕ) : terms n = pre n := by
   induction n with
   | zero => rfl
   | succ n ih =>
@@ -206,12 +165,12 @@ theorem terms_eq (n : ℕ) : terms n = pre n := by
 where
   next_pre' (n : ℕ) : next (n + 1) (pre n) = f (n + 1) := next_pre (n + 1) (by omega)
 
-theorem a_eq (n : ℕ) (hn : 1 ≤ n) : a n = f n := by
+lemma a_eq (n : ℕ) (hn : 1 ≤ n) : a n = f n := by
   rw [a, terms_eq]; exact next_pre n hn
 
-end OMA.A073842Proof
+end A73842
 
-open OMA.A073842Proof in
+open A73842 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a073842.main := by
   refine ⟨fun n hn => by rw [a_eq n hn]; exact f_pos hn, fun m hm => ⟨f m, ⟨f_pos hm, ?_⟩, ?_⟩⟩
   · rw [a_eq _ (f_pos hm), f_invol]

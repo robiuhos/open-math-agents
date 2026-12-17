@@ -20,19 +20,11 @@ def reachB : ℕ → ℕ → Bool
   | n, 0 => tB n
   | n, j + 1 => tB n || reachB (step n) j
 
-theorem tB_sound (n : ℕ) (h : tB n = true) : terminal n := by
-  unfold tB at h
-  simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq] at h
-  unfold terminal
-  rcases h with ((((h | ⟨h1, h2⟩) | h) | h) | h) | h
-  · exact Or.inl h
-  · exact Or.inr (Or.inl (Nat.prime_def_minFac.mpr ⟨h1, h2⟩))
-  · tauto
-  · tauto
-  · tauto
-  · tauto
+lemma tB_sound (n : ℕ) (h : tB n = true) : terminal n := by
+  simpa only [tB, Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq,
+    terminal, Nat.prime_def_minFac, or_assoc] using h
 
-theorem reachB_sound (j : ℕ) : ∀ n, reachB n j = true → ∃ k, terminal (step^[k] n) := by
+lemma reachB_sound (j : ℕ) : ∀ n, reachB n j = true → ∃ k, terminal (step^[k] n) := by
   induction j with
   | zero => intro n h; exact ⟨0, tB_sound n h⟩
   | succ j ih =>
@@ -43,19 +35,17 @@ theorem reachB_sound (j : ℕ) : ∀ n, reachB n j = true → ∃ k, terminal (s
     · obtain ⟨k, hk⟩ := ih _ h
       exact ⟨k + 1, by rw [Function.iterate_succ_apply]; exact hk⟩
 
-theorem small : ∀ n < 240, reachB n 15 = true := by decide +kernel
+lemma small : ∀ n < 240, reachB n 15 = true := by decide +kernel
 
-theorem prod_ge (L : List ℕ) (h : ∀ x ∈ L, 2 ≤ x) : 2 ^ L.length ≤ L.prod := by
+lemma prod_ge (L : List ℕ) (h : ∀ x ∈ L, 2 ≤ x) : 2 ^ L.length ≤ L.prod := by
   induction L with
   | nil => simp
   | cons a L ih =>
     simp only [List.length_cons, List.prod_cons, pow_succ]
-    have ha := h a (by simp)
-    have := ih (fun x hx => h x (by simp [hx]))
-    have h2 := Nat.mul_le_mul ha this
-    linarith [mul_comm (2 ^ L.length) 2]
+    rw [mul_comm (2 ^ L.length)]
+    exact Nat.mul_le_mul (h a (by simp)) (ih fun x hx => h x (by simp [hx]))
 
-theorem key (L : List ℕ) : ∀ a : ℕ, (∀ x ∈ a :: L, 2 ≤ x) →
+lemma key (L : List ℕ) : ∀ a : ℕ, (∀ x ∈ a :: L, 2 ≤ x) →
     (a + L.sum) * 2 ^ L.length ≤ a * L.prod + L.length * 2 ^ (L.length + 1) := by
   induction L with
   | nil => intro a _; simp
@@ -67,25 +57,24 @@ theorem key (L : List ℕ) : ∀ a : ℕ, (∀ x ∈ a :: L, 2 ≤ x) →
     have hP := prod_ge L (fun x hx => h x (by simp [hx]))
     simp only [List.length_cons, List.sum_cons, List.prod_cons] at IH ⊢
     set X := 2 ^ L.length with hX
-    have e1 : 2 ^ (L.length + 1) = 2 * X := by rw [pow_succ]; ring
+    have e1 : 2 ^ (L.length + 1) = 2 * X := pow_succ' _ _
     have e2 : 2 ^ (L.length + 1 + 1) = 4 * X := by rw [pow_succ, pow_succ]; ring
     rw [e1] at IH ⊢
     rw [e2]
     have hbP : 2 * X ≤ b * L.prod := Nat.mul_le_mul hb hP
     nlinarith
 
-theorem pow_big (k : ℕ) (hk : 7 ≤ k) : 2 * (k + 1) ^ 2 ≤ 2 ^ k := by
+lemma pow_big (k : ℕ) (hk : 7 ≤ k) : 2 * (k + 1) ^ 2 ≤ 2 ^ k := by
   induction k, hk using Nat.le_induction with
   | base => norm_num
   | succ k hk ih =>
-    have e : 2 ^ (k + 1) = 2 * 2 ^ k := by ring
-    rw [e]; nlinarith
+    rw [pow_succ' 2 k]
+    nlinarith
 
-theorem big3 (n : ℕ) (hn : 240 ≤ n) (hk : 3 ≤ n.primeFactorsList.length) :
+lemma big3 (n : ℕ) (hn : 240 ≤ n) (hk : 3 ≤ n.primeFactorsList.length) :
     5 * step n ≤ 4 * n := by
   unfold step
-  have hn0 : n ≠ 0 := by omega
-  have hprod := Nat.prod_primeFactorsList hn0
+  have hprod := Nat.prod_primeFactorsList (by omega : n ≠ 0)
   have h2 : ∀ x ∈ n.primeFactorsList, 2 ≤ x := fun x hx => (Nat.prime_of_mem_primeFactorsList hx).two_le
   have hpow := prod_ge _ h2
   rw [hprod] at hpow
@@ -102,10 +91,9 @@ theorem big3 (n : ℕ) (hn : 240 ≤ n) (hk : 3 ≤ n.primeFactorsList.length) :
     · rw [not_le] at hk7
       have hX := pow_big k hk7
       set X := 2 ^ k
-      have e1 : 2 ^ (k + 1) = 2 * X := by rw [pow_succ]; ring
+      have e1 : 2 ^ (k + 1) = 2 * X := pow_succ' _ _
       rw [e1] at K hpow
-      by_contra hc
-      rw [not_le] at hc
+      by_contra! hc
       have h1 : 4 * n * X < 5 * ((k + 1) * S) * X := Nat.mul_lt_mul_of_pos_right hc (by positivity)
       have h3 : 5 * (k + 1) * (S * X) ≤ 5 * (k + 1) * (n + k * (2 * X)) := Nat.mul_le_mul_left _ K
       have h4 : 5 * (k + 1) * n + 10 * k * (k + 1) * X ≤ 4 * n * X := by
@@ -113,23 +101,15 @@ theorem big3 (n : ℕ) (hn : 240 ≤ n) (hk : 3 ≤ n.primeFactorsList.length) :
         nlinarith
       nlinarith
 
-theorem len_mul (a b : ℕ) (ha : a ≠ 0) (hb : b ≠ 0) :
-    (a * b).primeFactorsList.length = a.primeFactorsList.length + b.primeFactorsList.length := by
-  rw [(Nat.perm_primeFactorsList_mul ha hb).length_eq, List.length_append]
-
-theorem sum_mul (a b : ℕ) (ha : a ≠ 0) (hb : b ≠ 0) :
-    (a * b).primeFactorsList.sum = a.primeFactorsList.sum + b.primeFactorsList.sum := by
-  rw [(Nat.perm_primeFactorsList_mul ha hb).sum_eq, List.sum_append]
-
-theorem step_2p (p : ℕ) (hp : p.Prime) : step (2 * p) = 2 * (p + 2) := by
+lemma step_2p (p : ℕ) (hp : p.Prime) : step (2 * p) = 2 * (p + 2) := by
   unfold step
-  rw [len_mul 2 p (by norm_num) hp.ne_zero, sum_mul 2 p (by norm_num) hp.ne_zero,
+  have h := Nat.perm_primeFactorsList_mul (by decide : 2 ≠ 0) hp.ne_zero
+  rw [h.length_eq, h.sum_eq, List.length_append, List.sum_append,
     Nat.primeFactorsList_prime hp, Nat.primeFactorsList_prime Nat.prime_two]
   simp; ring
 
-theorem len_ge2 (m : ℕ) (hm : 2 ≤ m) (hnp : ¬ m.Prime) : 2 ≤ m.primeFactorsList.length := by
-  have hm0 : m ≠ 0 := by omega
-  have hprod := Nat.prod_primeFactorsList hm0
+lemma len_ge2 (m : ℕ) (hm : 2 ≤ m) (hnp : ¬ m.Prime) : 2 ≤ m.primeFactorsList.length := by
+  have hprod := Nat.prod_primeFactorsList (by omega : m ≠ 0)
   have h2 : ∀ x ∈ m.primeFactorsList, x.Prime := fun x hx => Nat.prime_of_mem_primeFactorsList hx
   generalize hL : m.primeFactorsList = L at *
   match L, hL, hprod, h2 with
@@ -137,39 +117,39 @@ theorem len_ge2 (m : ℕ) (hm : 2 ≤ m) (hnp : ¬ m.Prime) : 2 ≤ m.primeFacto
   | [a], _, hprod, h2 => simp at hprod h2; subst hprod; exact absurd h2 hnp
   | a :: b :: L, _, _, _ => simp
 
-theorem step2_small (m : ℕ) (hm : 120 ≤ m) (hnp : ¬ m.Prime) : 5 * step (2 * m) ≤ 8 * m := by
+lemma step2_small (m : ℕ) (hm : 120 ≤ m) (hnp : ¬ m.Prime) : 5 * step (2 * m) ≤ 8 * m := by
   have h := big3 (2 * m) (by omega) (by
-    rw [len_mul 2 m (by norm_num) (by omega), Nat.primeFactorsList_prime Nat.prime_two]
+    rw [(Nat.perm_primeFactorsList_mul (by decide : 2 ≠ 0) (by omega : m ≠ 0)).length_eq,
+      List.length_append, Nat.primeFactorsList_prime Nat.prime_two]
     have := len_ge2 m (by omega) hnp
     simp; omega)
   omega
 
-theorem chain (p : ℕ) (hp : p.Prime) (h120 : 120 ≤ p) : ∃ j, step^[j] (2 * p) < 2 * p := by
+lemma chain (p : ℕ) (hp : p.Prime) (h120 : 120 ≤ p) : ∃ j, step^[j] (2 * p) < 2 * p := by
   have s1 := step_2p p hp
   by_cases hq : (p + 2).Prime
   · have s2 := step_2p (p + 2) hq
     by_cases hr : (p + 4).Prime
     · exfalso
-      have h3 : 3 ∣ p ∨ 3 ∣ p + 2 ∨ 3 ∣ p + 4 := by omega
-      rcases h3 with h | h | h
-      · have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hp).mp h; omega
-      · have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hq).mp h; omega
-      · have := (Nat.prime_dvd_prime_iff_eq Nat.prime_three hr).mp h; omega
+      have nd (x : ℕ) (hx : x.Prime) (h : 3 < x) : ¬ 3 ∣ x :=
+        fun d => h.ne ((Nat.prime_dvd_prime_iff_eq Nat.prime_three hx).mp d)
+      have := nd p hp (by omega)
+      have := nd (p+2) hq (by omega)
+      have := nd (p+4) hr (by omega)
+      omega
     · refine ⟨3, ?_⟩
       have := step2_small (p + 4) (by omega) hr
-      have e : p + 2 + 2 = p + 4 := by ring
-      simp only [Function.iterate_succ_apply', Function.iterate_zero, id]
-      rw [s1, s2, e]
+      change step (step (step (2*p))) < _
+      rw [s1, s2, show p + 2 + 2 = p + 4 by omega]
       omega
   · refine ⟨2, ?_⟩
     have := step2_small (p + 2) (by omega) hq
-    simp only [Function.iterate_succ_apply', Function.iterate_zero, id]
+    change step (step (2*p)) < _
     rw [s1]
     omega
 
-theorem large (n : ℕ) (hn : 240 ≤ n) (hnp : ¬ n.Prime) : ∃ j, step^[j] n < n := by
-  have hn0 : n ≠ 0 := by omega
-  have hprod := Nat.prod_primeFactorsList hn0
+lemma large (n : ℕ) (hn : 240 ≤ n) (hnp : ¬ n.Prime) : ∃ j, step^[j] n < n := by
+  have hprod := Nat.prod_primeFactorsList (by omega : n ≠ 0)
   have h2 : ∀ x ∈ n.primeFactorsList, x.Prime := fun x hx => Nat.prime_of_mem_primeFactorsList hx
   have hlen := len_ge2 n (by omega) hnp
   by_cases h3 : 3 ≤ n.primeFactorsList.length
@@ -196,7 +176,10 @@ theorem large (n : ℕ) (hn : 240 ≤ n) (hnp : ¬ n.Prime) : ∃ j, step^[j] n 
           nlinarith
     | a :: b :: c :: L, _, _, _, _, h3 => simp at h3
 
-theorem aux : ∀ n : ℕ, ∃ k : ℕ, terminal (step^[k] n) := by
+end OMA.W259
+open OMA.W259 OMA.S_oeis_a349827
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a349827.main := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -207,7 +190,3 @@ theorem aux : ∀ n : ℕ, ∃ k : ℕ, terminal (step^[k] n) := by
       · obtain ⟨j, hj⟩ := large n (by omega) hp
         obtain ⟨k, hk⟩ := ih _ hj
         exact ⟨k + j, by rw [Function.iterate_add_apply]; exact hk⟩
-
-end OMA.W259
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a349827.main := OMA.W259.aux
