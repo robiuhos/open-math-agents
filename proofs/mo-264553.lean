@@ -7,7 +7,7 @@ import Mathlib
 
 
 
-namespace OMA.Aux_mo_264553
+namespace Aux
 
 open OMA.S_mo_264553
 open Finset
@@ -23,26 +23,26 @@ lemma sum_five (f : Fin 5 → Int) :
   change f 0 + (f 1 + (f 2 + (f 3 + (f 4 + 0)))) = _
   ring
 
-lemma inter_symm (r : Nat) (D E : Pic r) : inter r D E = inter r E D := by
+lemma sym (r : Nat) (D E : Pic r) : inter r D E = inter r E D := by
   simp [inter, mul_comm]
 
-lemma inter_scale (r : Nat) (a : Int) (D E : Pic r) :
+lemma scaleL (r : Nat) (a : Int) (D E : Pic r) :
     inter r (picScale a D) E = a * inter r D E := by
   simp only [inter, picScale, sum_eq, mul_assoc, ← Finset.mul_sum]
   ring
 
-lemma inter_scale_right (r : Nat) (a : Int) (D E : Pic r) :
+lemma scaleR (r : Nat) (a : Int) (D E : Pic r) :
     inter r D (picScale a E) = a * inter r D E := by
-  rw [inter_symm r D, inter_scale, inter_symm r E D]
+  rw [sym r D, scaleL, sym r E D]
 
-lemma inter_sub (r : Nat) (D E F : Pic r) :
+lemma subL (r : Nat) (D E F : Pic r) :
     inter r (picSub D E) F = inter r D F - inter r E F := by
   simp only [inter, picSub, sum_eq, sub_mul, Finset.sum_sub_distrib]
   ring
 
-lemma inter_sub_right (r : Nat) (D E F : Pic r) :
+lemma subR (r : Nat) (D E F : Pic r) :
     inter r F (picSub D E) = inter r F D - inter r F E := by
-  rw [inter_symm r F, inter_sub, inter_symm r D F, inter_symm r E F]
+  rw [sym r F, subL, sym r D F, sym r E F]
 
 lemma sum_even {r : Nat} (f : Fin r → Int) (hf : ∀ i, Even (f i)) :
     Even (finSumInt f) := by
@@ -85,8 +85,8 @@ lemma hodge_five (C : Pic 5) (h : inter 5 (antiK 5) C = 0)
       intro i
       by_contra hi
       have hp := sq_pos_of_ne_zero hi
-      have hi' : ∀ j : Fin 5, j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 := by decide
-      rcases hi' i with h0 | h1 | h2 | h3 | h4 <;> subst i <;>
+      have all : ∀ j : Fin 5, j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 := by decide
+      rcases all i with rfl | rfl | rfl | rfl | rfl <;>
         nlinarith only [hsq, hp, sq_nonneg (C.2 0 + C.1), sq_nonneg (C.2 1 + C.1),
           sq_nonneg (C.2 2 + C.1), sq_nonneg (C.2 3 + C.1), sq_nonneg (C.2 4 + C.1)]
     have hd : C.1 = 0 := by linarith [hz 0, hz 1, hz 2, hz 3, hz 4]
@@ -120,7 +120,7 @@ lemma F1_sat (D : Pic 1) (n : Nat) (hn : 0 < n)
   have h0 := congrArg Prod.fst heq
   have h1 := congrArg (fun C : Pic 1 => C.2 0) heq
   simp [picAdd, picScale] at h0 h1
-  have hn' : 0 < (n : Int) := by exact_mod_cast hn
+  have hn' : 0 < (n : Int) := by omega
   have hd : 0 ≤ D.1 := (mul_nonneg_iff_of_pos_left hn').mp (by omega)
   have hc : 0 ≤ D.1 + D.2 0 := (mul_nonneg_iff_of_pos_left hn').mp (by
     rw [mul_add]
@@ -133,27 +133,33 @@ lemma F1_sat (D : Pic 1) (n : Nat) (hn : 0 < n)
     subst i
     simp [picAdd, picScale, Int.toNat_of_nonneg hd, Int.toNat_of_nonneg hc]
 
-lemma peeling (r : Nat) (IsEff : Pic r → Prop) (minusOnes : List (Pic r))
-    (hadd : ∀ D1 D2, IsEff D1 → IsEff D2 → IsEff (picAdd D1 D2))
-    (hnef : ∀ D, IsEff D → 0 ≤ inter r (antiK r) D)
-    (hcurves : ∀ E ∈ minusOnes, IsEff E ∧ inter r E E = -1 ∧ inter r (antiK r) E = 1)
-    (hfixed : ∀ D E, IsEff D → E ∈ minusOnes → inter r D E < 0 → IsEff (picSub D E))
-    (hbase : ∀ D, (∀ E ∈ minusOnes, 0 ≤ inter r D E) →
-      (∃ n : Nat, 0 < n ∧ IsEff (picScale (n : Int) D)) → IsEff D)
-    (D : Pic r) (n : Nat) (hn : 0 < n) (hD : IsEff (picScale (n : Int) D)) : IsEff D := by
-  have hn' : 0 < (n : Int) := by exact_mod_cast hn
+end Aux
+
+open OMA.S_mo_264553 Aux
+
+theorem OMA.solution : type_of% @OMA.S_mo_264553.main := by
+  have pos (d : ℤ) (n : ℕ) (hn : 0 < n) (h : 0 ≤ (n : ℤ) * d) :=
+    (mul_nonneg_iff_of_pos_left (show 0 < (n : ℤ) by omega)).mp h
+  refine ⟨⟨by decide, by decide, by decide, by decide, even_cone, odd_span, hodge_five⟩,
+    ⟨⟨1, 1, by decide, by decide⟩, ?_⟩, fun r D => ⟨rr_parity r D, by intros; omega⟩,
+    pos, fun D n hn h => ⟨pos _ n hn h.1, pos _ n hn h.2⟩, F1_sat, ?_⟩
+  · rintro ⟨a, b, _, hb⟩
+    change (1 : Int) = 2 * (b : Int) at hb
+    omega
+  intro r P curves hadd hnef hcurves hfixed hbase D n hn hD
+  have hn' : 0 < (n : Int) := by omega
   have hInd : ∀ k : Nat, ∀ D : Pic r, (inter r (antiK r) (picScale (n : Int) D)).toNat = k →
-      IsEff (picScale (n : Int) D) → IsEff D := by
+      P (picScale (n : Int) D) → P D := by
     intro k
     induction k using Nat.strong_induction_on with
     | h k ih =>
       intro C hmeasure hC
-      by_cases hp : ∀ E ∈ minusOnes, 0 ≤ inter r C E
+      by_cases hp : ∀ E ∈ curves, 0 ≤ inter r C E
       · exact hbase C hp ⟨n, hn, hC⟩
       push Not at hp
       obtain ⟨E, hmem, hneg⟩ := hp
       have hE := hcurves E hmem
-      have peel : ∀ m : Nat, m ≤ n → IsEff (picSub (picScale (n : Int) C) (picScale (m : Int) E)) := by
+      have peel : ∀ m : Nat, m ≤ n → P (picSub (picScale (n : Int) C) (picScale (m : Int) E)) := by
         intro m
         induction m with
         | zero =>
@@ -163,64 +169,22 @@ lemma peeling (r : Nat) (IsEff : Pic r → Prop) (minusOnes : List (Pic r))
           intro hmle
           have hmEff := hm (by omega)
           have hi : inter r (picSub (picScale (n : Int) C) (picScale (m : Int) E)) E < 0 := by
-            rw [inter_sub, inter_scale, inter_scale, hE.2.1]
+            rw [subL, scaleL, scaleL, hE.2.1]
             have hmul := mul_le_mul_of_nonneg_left (show inter r C E ≤ -1 by omega) hn'.le
             omega
           have hm' := hfixed _ _ hmEff hmem hi
           convert hm' using 1
-          apply Prod.ext
-          · simp [picScale, picSub]
-            ring
-          · funext i
-            simp [picScale, picSub]
-            ring
+          ext <;> simp [picScale, picSub] <;> ring
       have hnew := peel n le_rfl
-      have hs : picSub (picScale (n : Int) C) (picScale (n : Int) E) =
-          picScale (n : Int) (picSub C E) := by
-        apply Prod.ext
-        · simp [picSub, picScale, mul_sub]
-        · funext i
-          simp [picSub, picScale, mul_sub]
-      rw [hs] at hnew
+      have hnew : P (picScale n (picSub C E)) := by
+        simpa [picScale, picSub, mul_sub] using hnew
       have hdiff : inter r (antiK r) (picScale (n : Int) (picSub C E)) =
           inter r (antiK r) (picScale (n : Int) C) - (n : Int) := by
-        rw [inter_scale_right, inter_sub_right, hE.2.2, inter_scale_right]
+        rw [scaleR, subR, hE.2.2, scaleR]
         ring
       have hdeg := hnef _ hnew
       have hlt : (inter r (antiK r) (picScale (n : Int) (picSub C E))).toNat < k := by
         omega
       have hCE := ih _ hlt _ rfl hnew
-      have hres := hadd _ _ hCE hE.1
-      have hre : picAdd (picSub C E) E = C := by
-        apply Prod.ext
-        · simp [picAdd, picSub]
-        · funext i
-          simp [picAdd, picSub]
-      rwa [hre] at hres
+      simpa [picAdd, picSub] using hadd _ _ hCE hE.1
   exact hInd _ D rfl hD
-
-end OMA.Aux_mo_264553
-
-open OMA.S_mo_264553 OMA.Aux_mo_264553
-
-theorem OMA.solution : type_of% @OMA.S_mo_264553.main := by
-  refine ⟨⟨by decide, ?_, ?_, by decide, even_cone, odd_span, hodge_five⟩, ?_, ?_, ?_⟩
-  · intro i
-    fin_cases i <;> decide
-  · intro i j h
-    fin_cases i <;> fin_cases j <;> first | contradiction | decide
-  · constructor
-    · exact ⟨1, 1, by decide, by decide⟩
-    · rintro ⟨a, b, _, hb⟩
-      change (1 : Int) = 2 * (b : Int) at hb
-      omega
-  · intro r D
-    refine ⟨rr_parity r D, ?_⟩
-    intro h1 h2
-    omega
-  · refine ⟨?_, ?_, F1_sat, peeling⟩
-    · intro d n hn hd
-      exact (mul_nonneg_iff_of_pos_left (show 0 < (n : Int) by exact_mod_cast hn)).mp hd
-    · intro D n hn h
-      have hn' : 0 < (n : Int) := by exact_mod_cast hn
-      exact ⟨(mul_nonneg_iff_of_pos_left hn').mp h.1, (mul_nonneg_iff_of_pos_left hn').mp h.2⟩

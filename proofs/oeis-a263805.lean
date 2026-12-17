@@ -1,7 +1,7 @@
 import OMAStatements.S_oeis_a263805
 
 namespace R157
-open OMA.S_oeis_a263805
+open OMA.S_oeis_a263805 Finset
 
 def g (t : ℕ) (i : ℤ) : Bool := decide (0 ≤ i ∨ i < -(t : ℤ) ∨ (i % 2 = 0 ∧ -(t : ℤ) < i))
 
@@ -31,12 +31,12 @@ theorem cell_succ (t : ℕ) (i : ℤ) : cell 157 (t + 1) i = g (t + 1) i := by
     exact step (t + 1) (by omega) i
 
 def S (b : ℤ) (n : ℕ) : ℤ :=
-  ∑ j ∈ Finset.range (2 * n + 1), if cell 157 n ((j : ℤ) - n) then b ^ (2 * n - j) else 0
+  ∑ j ∈ range (2 * n + 1), if cell 157 n ((j : ℤ) - n) then b ^ (2 * n - j) else 0
 
-def Q (b : ℤ) (m : ℕ) : ℤ := ∑ x ∈ Finset.range m, if x % 2 = 1 then b ^ x else 0
+def Q (b : ℤ) (m : ℕ) : ℤ := ∑ x ∈ range m, if x % 2 = 1 then b ^ x else 0
 
 theorem Q_succ (b : ℤ) (m : ℕ) : Q b (m + 1) = Q b m + if m % 2 = 1 then b ^ m else 0 :=
-  Finset.sum_range_succ _ _
+  sum_range_succ _ _
 
 theorem Q_odd (b : ℤ) (k : ℕ) : Q b (2 * k + 1) = Q b (2 * k) := by
   rw [Q_succ, if_neg (by omega), add_zero]
@@ -49,25 +49,25 @@ theorem Q_even (b : ℤ) (k : ℕ) : (b ^ 2 - 1) * Q b (2 * k) = b ^ (2 * k + 1)
     ring
 
 theorem S_succ (b : ℤ) (m : ℕ) :
-    S b (m + 1) = (∑ e ∈ Finset.range (m + 2), b ^ e) + b ^ (m + 2) * Q b m := by
+    S b (m + 1) = (∑ e ∈ range (m + 2), b ^ e) + b ^ (m + 2) * Q b m := by
   unfold S
-  rw [← Finset.sum_range_reflect]
-  rw [Finset.sum_congr rfl
+  rw [← sum_range_reflect]
+  rw [sum_congr rfl
     (g := fun e => if (e < m + 2 ∨ ((e + m) % 2 = 1 ∧ e < 2 * m + 2)) then b ^ e else 0) ?_]
-  · rw [show 2 * (m + 1) + 1 = (m + 2) + (m + 1) by ring, Finset.sum_range_add,
-      Finset.sum_range_succ _ m]
+  · rw [show 2 * (m + 1) + 1 = (m + 2) + (m + 1) by ring, sum_range_add,
+      sum_range_succ _ m]
     rw [if_neg (by omega), add_zero]
     congr 1
-    · exact Finset.sum_congr rfl (fun e he => if_pos (Or.inl (Finset.mem_range.mp he)))
+    · exact sum_congr rfl (fun e he => if_pos (Or.inl (mem_range.mp he)))
     · unfold Q
-      rw [Finset.mul_sum]
-      refine Finset.sum_congr rfl (fun x hx => ?_)
-      have hx' := Finset.mem_range.mp hx
+      rw [mul_sum]
+      refine sum_congr rfl (fun x hx => ?_)
+      have hx' := mem_range.mp hx
       by_cases h2 : x % 2 = 1
       · rw [if_pos (by omega), if_pos h2, pow_add]
       · rw [if_neg (by omega), if_neg h2, mul_zero]
   · intro e he
-    have he' := Finset.mem_range.mp he
+    have he' := mem_range.mp he
     rw [cell_succ]
     have hexp : 2 * (m + 1) - (2 * (m + 1) + 1 - 1 - e) = e := by omega
     have hi : (((2 * (m + 1) + 1 - 1 - e : ℕ) : ℤ) - ((m + 1 : ℕ) : ℤ)) = (m : ℤ) + 1 - e := by
@@ -78,65 +78,49 @@ theorem S_succ (b : ℤ) (m : ℕ) :
     · rw [if_pos hc, if_pos ((g_iff _ _).mpr (by omega))]
     · rw [if_neg hc, if_neg (fun h => hc (by have := (g_iff _ _).mp h; omega))]
 
-theorem key_odd (b : ℤ) (k : ℕ) :
-    (b - 1) * (b ^ 2 - 1) * S b (2 * k + 1) =
-      (b ^ 2 - 1) * (b ^ (2 * k + 2) - 1) + (b - 1) * b ^ (2 * k + 2) * (b ^ (2 * k + 1) - b) := by
-  rw [S_succ]
-  have h1 := geom_sum_mul b (2 * k + 2)
-  have h2 := Q_even b k
-  linear_combination (b ^ 2 - 1) * h1 + (b - 1) * b ^ (2 * k + 2) * h2
-
-theorem key_even (b : ℤ) (k : ℕ) :
-    (b - 1) * (b ^ 2 - 1) * S b (2 * k + 2) =
-      (b ^ 2 - 1) * (b ^ (2 * k + 3) - 1) + (b - 1) * b ^ (2 * k + 3) * (b ^ (2 * k + 1) - b) := by
-  rw [show 2 * k + 2 = (2 * k + 1) + 1 by ring, S_succ, Q_odd]
-  have h1 := geom_sum_mul b (2 * k + 1 + 2)
-  have h2 := Q_even b k
-  linear_combination (b ^ 2 - 1) * h1 + (b - 1) * b ^ (2 * k + 1 + 2) * h2
-
 theorem ha_odd (k : ℕ) :
     891 * a (2 * k + 1) =
       99 * (10 ^ (2 * k + 2) - 1) + 9 * 10 ^ (2 * k + 2) * (10 ^ (2 * k + 1) - 10) := by
   show 891 * S 10 (2 * k + 1) = _
-  linear_combination key_odd 10 k
+  rw [S_succ]
+  linear_combination 99 * geom_sum_mul (10 : ℤ) (2 * k + 2) +
+    9 * (10 : ℤ) ^ (2 * k + 2) * Q_even 10 k
 
 theorem ha_even (k : ℕ) :
     891 * a (2 * k + 2) =
       99 * (10 ^ (2 * k + 3) - 1) + 9 * 10 ^ (2 * k + 3) * (10 ^ (2 * k + 1) - 10) := by
   show 891 * S 10 (2 * k + 2) = _
-  linear_combination key_even 10 k
+  rw [show 2 * k + 2 = (2 * k + 1) + 1 by ring, S_succ, Q_odd]
+  linear_combination 99 * geom_sum_mul (10 : ℤ) (2 * k + 1 + 2) +
+    9 * (10 : ℤ) ^ (2 * k + 1 + 2) * Q_even 10 k
 
 theorem ha_zero : a 0 = 1 := by
-  show S 10 0 = 1
-  simp [S, cell]
+  decide
 
 theorem recur (m : ℕ) :
     a (m + 5) = 11 * a (m + 4) + 9990 * a (m + 3) - 110000 * a (m + 2) + 100000 * a (m + 1) := by
-  have h : (891 : ℤ) * (a (m + 5) -
-      (11 * a (m + 4) + 9990 * a (m + 3) - 110000 * a (m + 2) + 100000 * a (m + 1))) = 0 := by
-    rcases Nat.even_or_odd' m with ⟨k, rfl | rfl⟩
-    · have e5 := ha_odd (k + 2)
-      have e4 := ha_even (k + 1)
-      have e3 := ha_odd (k + 1)
-      have e2 := ha_even k
-      have e1 := ha_odd k
-      rw [show 2 * (k + 2) + 1 = 2 * k + 5 by ring] at e5
-      rw [show 2 * (k + 1) + 2 = 2 * k + 4 by ring] at e4
-      rw [show 2 * (k + 1) + 1 = 2 * k + 3 by ring] at e3
-      linear_combination e5 - 11 * e4 - 9990 * e3 + 110000 * e2 - 100000 * e1
-    · have e5 := ha_even (k + 2)
-      have e4 := ha_odd (k + 2)
-      have e3 := ha_even (k + 1)
-      have e2 := ha_odd (k + 1)
-      have e1 := ha_even k
-      rw [show 2 * (k + 2) + 2 = 2 * k + 1 + 5 by ring] at e5
-      rw [show 2 * (k + 2) + 1 = 2 * k + 1 + 4 by ring] at e4
-      rw [show 2 * (k + 1) + 2 = 2 * k + 1 + 3 by ring] at e3
-      rw [show 2 * (k + 1) + 1 = 2 * k + 1 + 2 by ring] at e2
-      rw [show 2 * k + 2 = 2 * k + 1 + 1 by ring] at e1
-      linear_combination e5 - 11 * e4 - 9990 * e3 + 110000 * e2 - 100000 * e1
-  have := (mul_eq_zero.mp h).resolve_left (by norm_num)
-  linarith
+  apply mul_left_cancel₀ (by norm_num : (891 : ℤ) ≠ 0)
+  rcases Nat.even_or_odd' m with ⟨k, rfl | rfl⟩
+  · have e5 := ha_odd (k + 2)
+    have e4 := ha_even (k + 1)
+    have e3 := ha_odd (k + 1)
+    have e2 := ha_even k
+    have e1 := ha_odd k
+    rw [show 2 * (k + 2) + 1 = 2 * k + 5 by ring] at e5
+    rw [show 2 * (k + 1) + 2 = 2 * k + 4 by ring] at e4
+    rw [show 2 * (k + 1) + 1 = 2 * k + 3 by ring] at e3
+    linear_combination e5 - 11 * e4 - 9990 * e3 + 110000 * e2 - 100000 * e1
+  · have e5 := ha_even (k + 2)
+    have e4 := ha_odd (k + 2)
+    have e3 := ha_even (k + 1)
+    have e2 := ha_odd (k + 1)
+    have e1 := ha_even k
+    rw [show 2 * (k + 2) + 2 = 2 * k + 1 + 5 by ring] at e5
+    rw [show 2 * (k + 2) + 1 = 2 * k + 1 + 4 by ring] at e4
+    rw [show 2 * (k + 1) + 2 = 2 * k + 1 + 3 by ring] at e3
+    rw [show 2 * (k + 1) + 1 = 2 * k + 1 + 2 by ring] at e2
+    rw [show 2 * k + 2 = 2 * k + 1 + 1 by ring] at e1
+    linear_combination e5 - 11 * e4 - 9990 * e3 + 110000 * e2 - 100000 * e1
 
 end R157
 
@@ -146,13 +130,11 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a263805.main := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro n hn
     obtain ⟨m, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
-    rw [show m + 5 - 1 = m + 4 by omega, show m + 5 - 2 = m + 3 by omega,
-      show m + 5 - 3 = m + 2 by omega, show m + 5 - 4 = m + 1 by omega]
     exact recur m
-  · have h1 : a 1 = 11 := by have := ha_odd 0; norm_num at this; linarith
-    have h2 : a 2 = 111 := by have := ha_even 0; norm_num at this; linarith
-    have h3 : a 3 = 101111 := by have := ha_odd 1; norm_num at this; linarith
-    have h4 : a 4 = 1011111 := by have := ha_even 1; norm_num at this; linarith
+  · have h1 : a 1 = 11 := by decide
+    have h2 : a 2 = 111 := by decide
+    have h3 : a 3 = 101111 := by decide
+    have h4 : a 4 = 1011111 := by decide
     rw [show ((1 - X) * (1 - 10 * X) * (1 - 100 * X) * (1 + 100 * X) : PowerSeries ℚ)
         = 1 - C 11 * X ^ 1 - C 9990 * X ^ 2 + C 110000 * X ^ 3 - C 100000 * X ^ 4 by
           simp only [map_ofNat]; ring,
